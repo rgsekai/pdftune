@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    name: Build Windows Release
+    name: Build Windows Release & Installer (MSI)
     runs-on: windows-latest
 
     steps:
@@ -23,13 +23,24 @@ jobs:
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
 
+      - name: Set up .NET and WiX v5
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+
       - name: Build PdfCraft release binary
         run: |
           cargo build --release --bin pdfcraft
 
-      - name: Upload Windows Executable (.exe)
+      - name: Package Windows MSI Installer
+        shell: pwsh
+        run: |
+          ./packaging/windows/package.ps1 -Exe target/release/pdfcraft.exe -Version 0.18.2 -Arch x64 -OutDir dist
+
+      - name: Upload Windows MSI Installer & Portable EXE
         uses: actions/upload-artifact@v4
         with:
-          name: pdftune-windows-x64
-          path: target/release/pdfcraft.exe
+          name: pdftune-windows-installer-x64
+          path: |
+            dist/*.msi
+            target/release/pdfcraft.exe
           if-no-files-found: error
