@@ -12,7 +12,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -37,7 +37,7 @@ jobs:
           "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\setup.iss
 
       - name: Upload Windows Setup Installer (.exe)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pdftune-windows-setup-installer-x64
           path: dist-installer\PdfCraft-Setup-x64.exe
