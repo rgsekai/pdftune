@@ -5,6 +5,10 @@ on:
     branches: [main, allow-multiple-same-file-tabs]
   workflow_dispatch:
 
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
 jobs:
   build-apk:
     name: Build Android APK (Android 16 & 16KB compatible)
@@ -20,22 +24,23 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install Rust
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
         with:
-          toolchain: stable
-          targets: aarch64-linux-android,x86_64-linux-android
+          key: build-android
 
       - name: Install cargo-ndk and Android NDK
         run: |
           cargo install cargo-ndk --version 4.1.2 --locked
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" >/dev/null
 
-      - name: Build Android APK
+      - name: Build Android APK (arm64-v8a)
         working-directory: apps/pdfcraft-android/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug "-Ppdfcraft.abis=arm64-v8a" --no-daemon
+          ./gradlew assembleDebug "-Ppdfcraft.abis=arm64-v8a" --no-daemon --stacktrace
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
