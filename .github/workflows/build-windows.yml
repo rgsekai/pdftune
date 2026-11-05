@@ -14,6 +14,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Checkout craft-fonts
+        uses: actions/checkout@v4
+        with:
+          repository: storytold/craft-fonts
+          ref: b076417b5880bd4154bd22f00695b1d28c6bea83
+          path: craft-fonts
+
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -29,6 +36,8 @@ jobs:
 
       - name: Build and Package Windows MSI & Portable ZIP
         shell: pwsh
+        env:
+          CRAFT_FONTS_DIR: ${{ github.workspace }}\craft-fonts
         run: |
           ./packaging/windows/package.ps1 -Arch x64
 
