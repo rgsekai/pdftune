@@ -1,0 +1,35 @@
+name: Build Windows App
+
+on:
+  push:
+    branches: [main, allow-multiple-same-file-tabs]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Windows Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build PdfCraft release binary
+        run: |
+          cargo build --release --bin pdfcraft
+
+      - name: Upload Windows Executable (.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdftune-windows-x64
+          path: target/release/pdfcraft.exe
+          if-no-files-found: error
