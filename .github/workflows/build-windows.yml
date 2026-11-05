@@ -7,19 +7,12 @@ on:
 
 jobs:
   build:
-    name: Build Windows Release & Installer (MSI)
+    name: Build Windows Release & Installer (Setup.exe)
     runs-on: windows-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Checkout craft-fonts
-        uses: actions/checkout@v4
-        with:
-          repository: storytold/craft-fonts
-          ref: b076417b5880bd4154bd22f00695b1d28c6bea83
-          path: craft-fonts
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -30,20 +23,22 @@ jobs:
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
 
-      - name: Set up .NET and WiX v5
+      - name: Build PdfCraft release binary
         run: |
-          dotnet tool install --global wix --version 5.0.2
+          cargo build --release --bin pdfcraft
 
-      - name: Build and Package Windows MSI & Portable ZIP
-        shell: pwsh
-        env:
-          CRAFT_FONTS_DIR: ${{ github.workspace }}\craft-fonts
+      - name: Install Inno Setup
         run: |
-          ./packaging/windows/package.ps1 -Arch x64
+          choco install innosetup --no-progress
 
-      - name: Upload Windows MSI Installer & Packages
+      - name: Build Windows Setup.exe
+        shell: cmd
+        run: |
+          "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\setup.iss
+
+      - name: Upload Windows Setup Installer (.exe)
         uses: actions/upload-artifact@v4
         with:
-          name: pdftune-windows-setup-msi-x64
-          path: dist/release/*.msi
+          name: pdftune-windows-setup-installer-x64
+          path: dist-installer\PdfCraft-Setup-x64.exe
           if-no-files-found: error
