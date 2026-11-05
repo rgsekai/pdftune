@@ -541,15 +541,10 @@ impl PdfCraftApp {
         self.views.iter().position(|v| self.session.get(v.id).and_then(|d| d.path.as_deref()).is_some_and(|p| same_file(p, path)))
     }
 
-    /// Open a file from a recent list: focus the tab already showing it, else open it (File ▸
-    /// Open Recent and the Home view's list share this).
+    /// Open a file from a recent list: open it in a new tab.
     pub fn open_recent(&mut self, path: &str) {
-        if let Some(i) = self.tab_showing(path) {
-            self.active = Some(i);
-        } else {
-            #[cfg(not(target_arch = "wasm32"))]
-            self.open_path(path);
-        }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.open_path(path);
         #[cfg(target_arch = "wasm32")]
         let _ = path;
     }
@@ -569,34 +564,6 @@ impl PdfCraftApp {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn open_path_request(&mut self, path: &str, then: Option<&'static str>, display_override: Option<(canvas::PageLayout, bool)>) -> OpenOutcome {
-        // One file, one tab (#2166): a file that is open already comes to the front instead,
-        // and the tool it was opened for runs on it. One still being opened is left to that.
-        if let Some(i) = self.tab_showing(path) {
-            self.startup_superseded = true;
-            self.active = Some(i);
-            if let Some((layout, continuous)) = display_override
-                && let Some(view) = self.views.get_mut(i)
-            {
-                view.set_display(layout, continuous);
-                self.launch_display_target = Some(view.id);
-            }
-            if let Some(command) = then {
-                self.execute(command);
-            }
-            return OpenOutcome::Focused;
-        }
-        if let Some(pending) = self.pending_opens.iter_mut().find(|p| p.path.as_deref().is_some_and(|p| same_file(p, path))) {
-            if display_override.is_some() {
-                pending.display_override = display_override;
-            }
-            return OpenOutcome::Pending;
-        }
-        if display_override.is_some()
-            && let Some(prompt) = self.password_prompt.as_mut().filter(|p| p.path.as_deref().is_some_and(|p| same_file(p, path)))
-        {
-            prompt.display_override = display_override;
-            return OpenOutcome::Pending;
-        }
         let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.to_string());
         // Taken before reading: a build that rewrites the file meanwhile still counts as a change.
         let stamp = file_watch::Stamp::at(path);
