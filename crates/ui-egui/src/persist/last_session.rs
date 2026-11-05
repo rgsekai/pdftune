@@ -109,7 +109,8 @@ impl PdfCraftApp {
             let mut prompt = self.password_prompt.take();
             for f in &last.files {
                 let open = |app: &Self| {
-                    app.views.iter().any(|v| app.session.get(v.id).and_then(|d| d.path.as_deref()).map(absolute).as_deref() == Some(f.path.as_str()))
+                    !app.restore_duplicate_tabs
+                        && app.views.iter().any(|v| app.session.get(v.id).and_then(|d| d.path.as_deref()).map(absolute).as_deref() == Some(f.path.as_str()))
                 };
                 if skip.contains(&f.path) || !std::path::Path::new(&f.path).is_file() || open(self) {
                     continue;
