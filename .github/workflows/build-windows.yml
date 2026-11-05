@@ -27,20 +27,14 @@ jobs:
         run: |
           dotnet tool install --global wix --version 5.0.2
 
-      - name: Build PdfCraft release binary
-        run: |
-          cargo build --release --bin pdfcraft
-
-      - name: Package Windows MSI Installer
+      - name: Build and Package Windows MSI & Portable ZIP
         shell: pwsh
         run: |
-          ./packaging/windows/package.ps1 -Exe target/release/pdfcraft.exe -Version 0.18.2 -Arch x64 -OutDir dist
+          ./packaging/windows/package.ps1 -Arch x64
 
-      - name: Upload Windows MSI Installer & Portable EXE
+      - name: Upload Windows MSI Installer & Packages
         uses: actions/upload-artifact@v4
         with:
-          name: pdftune-windows-installer-x64
-          path: |
-            dist/*.msi
-            target/release/pdfcraft.exe
+          name: pdftune-windows-setup-msi-x64
+          path: dist/release/*.msi
           if-no-files-found: error
