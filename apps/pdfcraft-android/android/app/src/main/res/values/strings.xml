@@ -232,6 +232,8 @@
     <string name="home_status_bar_in_documents_body">The status bar shows with the toolbars. When you tap to hide them, the page uses the whole screen, around the camera too.</string>
     <string name="home_search_count">Show the number of search results</string>
     <string name="home_search_count_body">Find in a document shows which result you\'re on and how many there are, such as 3 of 12.</string>
+    <string name="home_enable_tab_bar">Document tabs bar</string>
+    <string name="home_enable_tab_bar_body">Shows a tab bar below the top bar in the document viewer for multiple open documents, tab switching by tapping or swiping, and a + button to open more documents.</string>
 
     <!-- Settings: About PdfCraft -->
     <string name="home_section_about">About</string>

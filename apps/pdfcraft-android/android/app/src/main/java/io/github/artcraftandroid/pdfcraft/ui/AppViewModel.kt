@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 import android.app.Application
 import android.net.Uri
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -80,6 +81,9 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** The document in the viewer, if one is open. */
     var document by mutableStateOf<OpenDocument?>(null)
         private set
+
+    /** All currently open documents for multi-tab support. */
+    val openDocuments = mutableStateListOf<OpenDocument>()
 
     var recentList by mutableStateOf<List<RecentFile>>(emptyList())
         private set
@@ -212,7 +216,12 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     private suspend fun openFile(eng: Engine, uri: Uri, file: File, password: String?) {
         try {
-            document?.let { saveAndClose(eng, it) }
+            if (!enableTabBar) {
+                document?.let { saveAndClose(eng, it) }
+                openDocuments.clear()
+            } else {
+                document?.let { save(it) }
+            }
             val info = eng.command { open(file.absolutePath, password) }
             val images = PageImages(eng, info.id, viewModelScope, imageBudget)
             val source = uri.takeIf { it.scheme == "content" || it.scheme == "file" }
@@ -227,6 +236,9 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
             if (savedPageMode != doc.viewer.mode) doc.viewer.switchMode(savedPageMode)
             // a file left in Reading Mode reopens in it, unless it was opened for a tool
             readingMode = recent?.reading == true && pendingTool == null
+            if (!openDocuments.contains(doc)) {
+                openDocuments.add(doc)
+            }
             document = doc
             if (doc.info.signed) announceSignatures(doc)
             startPendingTool(doc)
@@ -261,9 +273,65 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     var readOnlyPrompt by mutableStateOf<OpenDocument?>(null)
         private set
 
+    /** Switch active tab to [targetDoc]. */
+    fun selectDocument(targetDoc: OpenDocument) {
+        if (targetDoc == document) return
+        val current = document
+        if (current != null && current.controller.tool != ViewerTool.None) {
+            leaveTool(current)
+        }
+        viewModelScope.launch {
+            current?.let { save(it) }
+            document = targetDoc
+        }
+    }
+
+    /** Switch active tab by delta: -1 for previous tab, +1 for next tab. */
+    fun cycleTab(delta: Int) {
+        if (openDocuments.size <= 1) return
+        val idx = openDocuments.indexOf(document)
+        if (idx == -1) return
+        val nextIdx = (idx + delta).coerceIn(0, openDocuments.size - 1)
+        if (nextIdx != idx) {
+            selectDocument(openDocuments[nextIdx])
+        }
+    }
+
+    /** Close a specific document tab. If it was active, switch to adjacent or return Home. */
+    fun closeTab(docToClose: OpenDocument) {
+        val eng = engine ?: return
+        if (docToClose.controller.tool != ViewerTool.None) leaveTool(docToClose)
+        viewModelScope.launch {
+            if ((docToClose.info.dirty || docToClose.notWrittenBack) && (!docToClose.writable || !save(docToClose, quiet = true))) {
+                readOnlyPrompt = docToClose
+                return@launch
+            }
+            val wasActive = (docToClose == document)
+            val idx = openDocuments.indexOf(docToClose)
+            openDocuments.remove(docToClose)
+            saveAndClose(eng, docToClose)
+            refreshRecents()
+
+            if (wasActive) {
+                if (openDocuments.isEmpty()) {
+                    document = null
+                    readingMode = false
+                    if (docToClose.fromOtherApp) leave.trySend(Unit)
+                } else {
+                    val nextIdx = idx.coerceAtMost(openDocuments.size - 1)
+                    document = openDocuments[nextIdx]
+                }
+            }
+        }
+    }
+
     /** Leave the viewer: changes are saved first, as the reference does (no prompt). */
     fun closeDocument() {
         val doc = document ?: return
+        if (enableTabBar && openDocuments.size > 1) {
+            closeTab(doc)
+            return
+        }
         val eng = engine ?: return
         if (doc.controller.tool != ViewerTool.None) leaveTool(doc)
         viewModelScope.launch {
@@ -273,6 +341,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
                 return@launch
             }
             document = null
+            openDocuments.clear()
             saveAndClose(eng, doc)
             readingMode = false
             refreshRecents()
@@ -288,19 +357,25 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         when (saveCopy) {
             null -> return
             true -> saveCopyAs(doc, then = {
-                document = null
+                openDocuments.remove(doc)
+                if (document == doc) {
+                    document = openDocuments.lastOrNull()
+                }
                 viewModelScope.launch {
                     closeQuietly(eng, doc)
                     refreshRecents()
-                    if (doc.fromOtherApp) leave.trySend(Unit)
+                    if (doc.fromOtherApp && openDocuments.isEmpty()) leave.trySend(Unit)
                 }
             })
             false -> {
-                document = null
+                openDocuments.remove(doc)
+                if (document == doc) {
+                    document = openDocuments.lastOrNull()
+                }
                 viewModelScope.launch {
                     closeQuietly(eng, doc)
                     refreshRecents()
-                    if (doc.fromOtherApp) leave.trySend(Unit)
+                    if (doc.fromOtherApp && openDocuments.isEmpty()) leave.trySend(Unit)
                 }
             }
         }
@@ -338,11 +413,17 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         doc.source?.let { src -> withContext(Dispatchers.IO) { runCatching { files.dropCopyIfReachable(src) } } }
     }
 
-    /** The app went to the background: save the open document, as the reference does. */
+    /** The app went to the background: save the open documents, as the reference does. */
     fun onPause() {
-        val doc = document ?: return
-        if (doc.controller.tool == ViewerTool.Draw) doc.commitTool?.invoke()
-        viewModelScope.launch { save(doc) }
+        for (doc in openDocuments) {
+            if (doc.controller.tool == ViewerTool.Draw) doc.commitTool?.invoke()
+            viewModelScope.launch { save(doc) }
+        }
+        val doc = document
+        if (doc != null && !openDocuments.contains(doc)) {
+            if (doc.controller.tool == ViewerTool.Draw) doc.commitTool?.invoke()
+            viewModelScope.launch { save(doc) }
+        }
     }
 
     /**
@@ -896,6 +977,17 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun updateSearchCount(on: Boolean) {
         searchCount = on
         appPrefs.edit().putBoolean("searchCount", on).apply()
+    }
+
+    /**
+     * Extra Features ▸ Document tabs bar: show tab bar below top bar in viewer with swipe switching and add button.
+     */
+    var enableTabBar by mutableStateOf(appPrefs.getBoolean("enableTabBar", true))
+        private set
+
+    fun updateEnableTabBar(on: Boolean) {
+        enableTabBar = on
+        appPrefs.edit().putBoolean("enableTabBar", on).apply()
     }
 
     // ---- Reading the document ---------------------------------------------------------------

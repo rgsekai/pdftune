@@ -396,6 +396,11 @@ private fun Preferences(vm: AppViewModel) {
         PdfSwitch(vm.searchCount, { vm.updateSearchCount(it) })
     }
     Text(stringResource(R.string.home_search_count_body), color = c.textSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp))
+    Spacer(Modifier.height(8.dp))
+    SheetRow(null, stringResource(R.string.home_enable_tab_bar), { vm.updateEnableTabBar(!vm.enableTabBar) }) {
+        PdfSwitch(vm.enableTabBar, { vm.updateEnableTabBar(it) })
+    }
+    Text(stringResource(R.string.home_enable_tab_bar_body), color = c.textSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp))
     Spacer(Modifier.height(24.dp))
     if (authorDialog) {
         var name by remember { mutableStateOf(vm.toolPrefs.author) }

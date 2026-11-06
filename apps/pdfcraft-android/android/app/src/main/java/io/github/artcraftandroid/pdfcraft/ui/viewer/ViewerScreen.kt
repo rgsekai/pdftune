@@ -82,7 +82,7 @@ import kotlinx.coroutines.launch
  * selection, the active tool's layer and sub-toolbar, and the sheets.
  */
 @Composable
-fun ViewerScreen(vm: AppViewModel, doc: OpenDocument) {
+fun ViewerScreen(vm: AppViewModel, doc: OpenDocument, onBrowse: () -> Unit = {}) {
     val c = pdfColors
     val ctl = doc.controller
     val scope = rememberCoroutineScope()
@@ -121,7 +121,8 @@ fun ViewerScreen(vm: AppViewModel, doc: OpenDocument) {
     // The page area starts under the top bar while it shows, and leaves room for the bottom bar.
     val statusPx = maxOf(WindowInsets.statusBars.getTop(density), WindowInsets.displayCutout.getTop(density)).toFloat()
     val navPx = WindowInsets.navigationBars.getBottom(density).toFloat()
-    val topPx = with(density) { TopBarHeight.toPx() }
+    val topBarH = if (vm.enableTabBar) TopBarHeight + ViewerTabBarHeight else TopBarHeight
+    val topPx = with(density) { topBarH.toPx() }
     // the quick toolbar grows with a large font setting: the page area leaves room for that too
     var quickExtraPx by remember { mutableIntStateOf(0) }
     val bottomPx = with(density) { if (ctl.tool == ViewerTool.None) QuickBarHeight.toPx() + quickExtraPx else BottomBarHeight.toPx() }
@@ -395,7 +396,10 @@ fun ViewerScreen(vm: AppViewModel, doc: OpenDocument) {
                             undoLabel = if (doc.localUndo != null) stringResource(R.string.viewer_undo_drawing) else doc.info.undo,
                             redoLabel = if (doc.localUndo != null) stringResource(R.string.viewer_undo_drawing) else doc.info.redo,
                         )
-                }
+                    }
+                    if (vm.enableTabBar && !ctl.searching && ctl.tool == ViewerTool.None) {
+                        ViewerTabBar(vm = vm, activeDoc = doc, onBrowse = onBrowse)
+                    }
                 }
             }
         }

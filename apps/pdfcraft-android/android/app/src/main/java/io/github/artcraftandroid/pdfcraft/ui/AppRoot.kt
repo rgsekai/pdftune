@@ -103,7 +103,7 @@ fun AppRoot(vm: AppViewModel, onBrowse: () -> Unit, onPickSignatureImage: () -> 
     val fullWidthViewer = doc != null && vm.statusBarInDocuments
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (fullWidthViewer && doc != null) {
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))) { ViewerScreen(vm, doc) }
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))) { ViewerScreen(vm, doc, onBrowse) }
         }
         Box(
             Modifier.fillMaxSize()
@@ -112,7 +112,7 @@ fun AppRoot(vm: AppViewModel, onBrowse: () -> Unit, onPickSignatureImage: () -> 
         ) {
             when {
                 fullWidthViewer -> Unit
-                doc != null -> ViewerScreen(vm, doc)
+                doc != null -> ViewerScreen(vm, doc, onBrowse)
                 else -> HomeRoot(vm, onBrowse)
             }
             // here rather than in the file's row: a sheet inside a scrolling list has no height to fill
