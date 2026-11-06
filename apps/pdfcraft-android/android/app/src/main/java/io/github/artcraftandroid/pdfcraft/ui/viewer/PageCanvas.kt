@@ -92,10 +92,13 @@ fun PageCanvas(
     onMouseHover: (Offset) -> Unit = {},
     /** Ctrl and the wheel zoomed. */
     onWheelZoom: () -> Unit = {},
+    /** Horizontal swipe on page when not zoomed in (deltaX: negative for swipe left, positive for swipe right). */
+    onHorizontalSwipe: ((Float) -> Unit)? = null,
     overlay: DrawScope.() -> Unit = {},
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    val horizontalSwipe by rememberUpdatedState(onHorizontalSwipe)
     state.gap = with(density) { gap.toPx() }
     state.margin = with(density) { margin.toPx() }
     // device pixels per point beyond which a whole page isn't worth more pixels (tiles take over)
@@ -228,6 +231,11 @@ fun PageCanvas(
                         tracker.addPosition(lastChange.uptimeMillis, lastChange.position)
                     }
                     if (!started) return@awaitEachGesture
+                    val cb = horizontalSwipe
+                    if (cb != null && !pinched && state.zoom <= 1.05f && abs(moved.x) > 60.dp.toPx() && abs(moved.x) > abs(moved.y) * 1.5f) {
+                        cb(moved.x)
+                        return@awaitEachGesture
+                    }
                     val v = tracker.calculateVelocity()
                     val velocity = if (pinched) Offset.Zero else Offset(v.x, v.y)
                     val rest = if (pinched) state.pinchRest() else null

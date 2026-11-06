@@ -250,6 +250,9 @@ fun ViewerScreen(vm: AppViewModel, doc: OpenDocument, onBrowse: () -> Unit = {})
                     if (!selection.selectWordAt(at, slop) && ctl.tool == ViewerTool.None && !vm.readingMode) vm.longPressPage(doc, at, p)
                 }
             },
+            onHorizontalSwipe = if (vm.enableTabBar && ctl.tool == ViewerTool.None && !ctl.searching) { deltaX ->
+                if (deltaX < 0f) vm.cycleTab(1) else vm.cycleTab(-1)
+            } else null,
             overlay = {
                 if (ctl.tool == ViewerTool.None || ctl.tool == ViewerTool.FillSign) drawFieldTints(doc)
                 if (!doc.info.commentsHidden) drawNotes(doc, ctl.nightMode, vm.selectedComment?.takeIf { it.first === doc }?.second)
@@ -346,7 +349,7 @@ fun ViewerScreen(vm: AppViewModel, doc: OpenDocument, onBrowse: () -> Unit = {})
                 enter = slideInVertically(tween(PdfMotion.BARS_MS)) { -it } + fadeIn(tween(PdfMotion.BARS_MS)),
                 exit = slideOutVertically(tween(PdfMotion.BARS_MS)) { -it } + fadeOut(tween(PdfMotion.BARS_MS)),
             ) {
-                Box(barSides) {
+                Column(barSides) {
                     if (ctl.searching) {
                         var query by remember { mutableStateOf(search.query) }
                         SearchBar(
