@@ -115,6 +115,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
                     runCatching { applyTrust(eng) }
                     document?.let { loadSignatures(eng, it) }
                 }
+                restoreSessionTabs(eng)
             }
         }
     }
@@ -240,6 +241,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
                 openDocuments.add(doc)
             }
             document = doc
+            saveSessionTabs()
             if (doc.info.signed) announceSignatures(doc)
             startPendingTool(doc)
             pendingPage = recent?.lastPage?.takeIf { it in 0 until info.pages.size }
@@ -283,6 +285,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         viewModelScope.launch {
             current?.let { save(it) }
             document = targetDoc
+            saveSessionTabs()
         }
     }
 
@@ -322,6 +325,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
                     document = openDocuments[nextIdx]
                 }
             }
+            saveSessionTabs()
         }
     }
 
@@ -342,6 +346,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
             }
             document = null
             openDocuments.clear()
+            saveSessionTabs()
             saveAndClose(eng, doc)
             readingMode = false
             refreshRecents()
@@ -415,6 +420,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /** The app went to the background: save the open documents, as the reference does. */
     fun onPause() {
+        saveSessionTabs()
         for (doc in openDocuments) {
             if (doc.controller.tool == ViewerTool.Draw) doc.commitTool?.invoke()
             viewModelScope.launch { save(doc) }
@@ -988,6 +994,55 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun updateEnableTabBar(on: Boolean) {
         enableTabBar = on
         appPrefs.edit().putBoolean("enableTabBar", on).apply()
+    }
+
+    /**
+     * Extra Features ▸ Restore open tabs on startup: restore all previously open tabs.
+     */
+    var restoreTabs by mutableStateOf(appPrefs.getBoolean("restoreTabs", true))
+        private set
+
+    fun updateRestoreTabs(on: Boolean) {
+        restoreTabs = on
+        appPrefs.edit().putBoolean("restoreTabs", on).apply()
+    }
+
+    /** Save current open documents session to SharedPreferences. */
+    fun saveSessionTabs() {
+        if (!restoreTabs) {
+            appPrefs.edit().remove("openTabUris").remove("activeTabUri").apply()
+            return
+        }
+        val uris = openDocuments.mapNotNull { it.source?.toString() }.filter { it.isNotEmpty() }
+        val active = document?.source?.toString() ?: ""
+        appPrefs.edit()
+            .putString("openTabUris", uris.joinToString("\n"))
+            .putString("activeTabUri", active)
+            .apply()
+    }
+
+    /** Restore previous session tabs on engine initialization. */
+    suspend fun restoreSessionTabs(eng: Engine) {
+        if (!restoreTabs) return
+        val raw = appPrefs.getString("openTabUris", null)?.trim() ?: return
+        if (raw.isEmpty()) return
+        val uris = raw.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+        val activeUri = appPrefs.getString("activeTabUri", null)
+        for (u in uris) {
+            val uri = runCatching { Uri.parse(u) }.getOrNull() ?: continue
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    files.keepAccess(uri)
+                    files.workingCopy(uri)
+                }
+                openFile(eng, uri, file, null)
+            } catch (e: Exception) {
+                // If a file was removed or lost access, ignore and continue
+            }
+        }
+        if (activeUri != null) {
+            openDocuments.firstOrNull { it.source?.toString() == activeUri }?.let { selectDocument(it) }
+        }
     }
 
     // ---- Reading the document ---------------------------------------------------------------
