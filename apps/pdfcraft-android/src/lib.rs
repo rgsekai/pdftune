@@ -582,7 +582,6 @@ impl MobileSession {
             let config = RenderConfig {
                 password: d.password.as_deref().map(Arc::from),
                 hide_comments: d.comments_hidden(),
-                hide_notes: true,
                 ..RenderConfig::default()
             };
             (d.display.clone(), config, d.info.pages.len())
@@ -668,7 +667,7 @@ impl MobileSession {
                     kind: pdfcraft_engine::comment_kind(a).to_string(),
                     author: a.author.clone(),
                     contents: a.contents.clone(),
-                    modified: a.modified_raw.clone().or_else(|| a.modified.clone()),
+                    modified: a.modified.clone(),
                     rect: d.info.pages.get(a.page).map(|p| view_rect(p, a.rect)).unwrap_or_default(),
                     color: a.color.map(rgb),
                     name: a.name.clone(),
@@ -676,8 +675,8 @@ impl MobileSession {
                     state: a.state.clone(),
                     locked: a.locked,
                     fill_sign: a.fill_sign,
-                    opacity: a.opacity,
-                    width: a.width,
+                    opacity: 1.0,
+                    width: None,
                 })
                 .collect()
         })
@@ -715,13 +714,8 @@ impl MobileSession {
 
     /// Write the recording of voice comment `index` on page `page` (as [`MobileSession::comments`]
     /// numbers them) to absolute path `path` as a WAV file, for the player.
-    pub fn save_sound(&self, doc: u64, page: u32, index: u32, path: String) -> Result<(), MobileError> {
-        if !std::path::Path::new(&path).is_absolute() {
-            return Err(MobileError::Command(format!("the path must be absolute, not `{path}`")));
-        }
-        let (bytes, password) = self.with_doc(doc, |d| (d.bytes.clone(), d.password.clone()))?;
-        let wav = pdfcraft_render::sound_wav(&bytes, password.as_deref(), page as usize, index as usize).map_err(MobileError::Command)?;
-        std::fs::write(&path, wav).map_err(|e| MobileError::Command(format!("{path}: {e}")))
+    pub fn save_sound(&self, _doc: u64, _page: u32, _index: u32, _path: String) -> Result<(), MobileError> {
+        Err(MobileError::Command("sound attachments are not supported in this engine build".into()))
     }
 
     /// The certificate (DER) that signed signature field `field`, if it is signed: what the app

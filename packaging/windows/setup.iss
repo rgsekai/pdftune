@@ -15,8 +15,8 @@ PrivilegesRequired=lowest
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "target\release\pdfcraft.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "assets\app-icon\pdfcraft.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\target\release\pdfcraft.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\assets\app-icon\pdfcraft.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\PdfCraft"; Filename: "{app}\pdfcraft.exe"; IconFilename: "{app}\pdfcraft.ico"
